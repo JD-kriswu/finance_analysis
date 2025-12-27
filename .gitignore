@@ -1,0 +1,94 @@
+# Project-specific
+.specify/
+
+# Operating System
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+*.env
+
+# Temporary files
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Backend (Go)
+backend/data/
+backend/logs/
+backend/.env
+backend/bin/
+backend/vendor/
+backend/*.exe
+backend/*.test
+backend/*.out
+backend/coverage/
+backend/.vscode/
+
+# Frontend (Node.js/Vue.js)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vscode/
+frontend/.env.local
+frontend/.env.*.local
+frontend/coverage/
+frontend/*.log
+frontend/.DS_Store
+
+# Build artifacts
+dist/
+build/
+out/
+target/
+
+# Dependency directories
+node_modules/
+vendor/
+
+# Test coverage
+coverage/
+*.cover
+.coverage
+htmlcov/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# Documentation builds
+docs/_build/
+site/

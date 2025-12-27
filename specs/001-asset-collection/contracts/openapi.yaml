@@ -1,0 +1,847 @@
+openapi: 3.0.3
+info:
+  title: 资产数据收集与整理 API
+  description: |
+    提供多模态资产数据收集、识别、分类与可视化的RESTful API。
+
+    **认证方式**: JWT Bearer Token
+
+    **安全约定**:
+    - 所有敏感数据(资产金额、名称)在响应中已解密
+    - 客户端无需处理加密逻辑
+    - Token有效期24小时,刷新Token有效期7天
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example.com
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 本地开发环境
+  - url: https://api.example.com/api/v1
+    description: 生产环境
+
+tags:
+  - name: Auth
+    description: 用户认证与授权
+  - name: Assets
+    description: 资产管理
+  - name: Recognition
+    description: 多模态识别服务
+  - name: Categories
+    description: 资产分类管理
+  - name: Statistics
+    description: 资产统计与可视化
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ==================== 认证 ====================
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: 用户注册
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 50
+                  pattern: '^[a-zA-Z0-9_]+$'
+                  example: "zhangsan"
+                password:
+                  type: string
+                  minLength: 8
+                  example: "Password123"
+                email:
+                  type: string
+                  format: email
+                  example: "zhangsan@example.com"
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: 用户名或邮箱已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: 用户登录
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  example: "zhangsan"
+                password:
+                  type: string
+                  example: "Password123"
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: 刷新访问Token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+                  example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      responses:
+        '200':
+          description: Token刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ==================== 资产管理 ====================
+  /assets:
+    get:
+      tags: [Assets]
+      summary: 获取资产列表
+      operationId: listAssets
+      parameters:
+        - name: category_id
+          in: query
+          description: 按分类筛选
+          schema:
+            type: string
+            format: uuid
+        - name: currency
+          in: query
+          description: 按货币筛选
+          schema:
+            type: string
+            example: "CNY"
+        - name: is_liability
+          in: query
+          description: 是否只查询负债
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: 成功返回资产列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Asset'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Assets]
+      summary: 创建资产
+      operationId: createAsset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetCreateRequest'
+      responses:
+        '201':
+          description: 资产创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /assets/{id}:
+    get:
+      tags: [Assets]
+      summary: 获取资产详情
+      operationId: getAsset
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '200':
+          description: 成功返回资产详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Assets]
+      summary: 更新资产
+      operationId: updateAsset
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Assets]
+      summary: 删除资产
+      operationId: deleteAsset
+      parameters:
+        - $ref: '#/components/parameters/AssetId'
+      responses:
+        '204':
+          description: 删除成功
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== 多模态识别 ====================
+  /recognition/text:
+    post:
+      tags: [Recognition]
+      summary: 文本对话识别
+      description: 从用户自然语言输入中提取资产信息
+      operationId: recognizeText
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  example: "我有招商银行存款50万元"
+                  maxLength: 1000
+      responses:
+        '200':
+          description: 识别成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecognitionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          description: 识别服务错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /recognition/excel:
+    post:
+      tags: [Recognition]
+      summary: Excel文件识别
+      description: 解析任意格式Excel文件,提取资产数据
+      operationId: recognizeExcel
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Excel文件(.xlsx/.xls),最大5MB
+      responses:
+        '200':
+          description: 识别成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecognitionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: 文件过大
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /recognition/image:
+    post:
+      tags: [Recognition]
+      summary: 图片OCR识别
+      description: 识别银行App截图、基金持仓截图中的资产信息
+      operationId: recognizeImage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 图片文件(jpg/png),最大10MB
+      responses:
+        '200':
+          description: 识别成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecognitionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /recognition/{id}/confirm:
+    post:
+      tags: [Recognition]
+      summary: 确认识别结果
+      description: 用户确认或修改识别结果后,创建正式资产记录
+      operationId: confirmRecognition
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assets]
+              properties:
+                assets:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AssetCreateRequest'
+      responses:
+        '201':
+          description: 资产创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created_assets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Asset'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== 资产分类 ====================
+  /categories:
+    get:
+      tags: [Categories]
+      summary: 获取分类树
+      operationId: listCategories
+      parameters:
+        - name: level
+          in: query
+          description: 筛选层级
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+      responses:
+        '200':
+          description: 成功返回分类树
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+
+  # ==================== 统计与可视化 ====================
+  /statistics/overview:
+    get:
+      tags: [Statistics]
+      summary: 获取资产总览
+      description: 返回各币种的资产汇总、负债汇总
+      operationId: getAssetOverview
+      responses:
+        '200':
+          description: 成功返回资产总览
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetOverview'
+
+  /statistics/distribution:
+    get:
+      tags: [Statistics]
+      summary: 获取资产分布
+      description: 按分类统计资产占比,用于饼图展示
+      operationId: getAssetDistribution
+      parameters:
+        - name: currency
+          in: query
+          description: 指定货币(不指定则按资产数量统计)
+          schema:
+            type: string
+            example: "CNY"
+      responses:
+        '200':
+          description: 成功返回资产分布
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetDistribution'
+
+# ==================== Components ====================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    AssetId:
+      name: id
+      in: path
+      required: true
+      description: 资产ID
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    # ========== 认证相关 ==========
+    AuthResponse:
+      type: object
+      required: [access_token, refresh_token, expires_in, user]
+      properties:
+        access_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        refresh_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        expires_in:
+          type: integer
+          description: Token有效期(秒)
+          example: 86400
+        token_type:
+          type: string
+          default: "Bearer"
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      required: [id, username, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ========== 资产相关 ==========
+    Asset:
+      type: object
+      required: [id, name, asset_type, category, amount, currency, liquidity, risk_level, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "招商银行活期存款"
+        asset_type:
+          $ref: '#/components/schemas/AssetType'
+        category:
+          $ref: '#/components/schemas/CategoryBrief'
+        amount:
+          type: number
+          format: decimal
+          example: 500000.00
+        currency:
+          type: string
+          example: "CNY"
+        liquidity:
+          $ref: '#/components/schemas/Liquidity'
+        risk_level:
+          $ref: '#/components/schemas/RiskLevel'
+        institution:
+          type: string
+          nullable: true
+          example: "招商银行"
+        account_number_hint:
+          type: string
+          nullable: true
+          example: "1234"
+        notes:
+          type: string
+          nullable: true
+        is_liability:
+          type: boolean
+          default: false
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssetCreateRequest:
+      type: object
+      required: [name, asset_type, category_id, amount, currency]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        asset_type:
+          $ref: '#/components/schemas/AssetType'
+        category_id:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+        currency:
+          type: string
+          example: "CNY"
+        liquidity:
+          $ref: '#/components/schemas/Liquidity'
+        risk_level:
+          $ref: '#/components/schemas/RiskLevel'
+        institution:
+          type: string
+        account_number_hint:
+          type: string
+        notes:
+          type: string
+        is_liability:
+          type: boolean
+
+    AssetUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        category_id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+
+    AssetType:
+      type: string
+      enum:
+        - CASH
+        - FIXED_DEPOSIT
+        - MONEY_MARKET_FUND
+        - EQUITY_FUND
+        - BOND_FUND
+        - STOCK
+        - BOND
+        - REAL_ESTATE
+        - INSURANCE
+        - CRYPTO
+        - OTHER
+        - CREDIT_DEBT
+        - MORTGAGE
+        - OTHER_DEBT
+
+    Liquidity:
+      type: string
+      enum: [HIGH, MEDIUM, LOW, VERY_LOW]
+      description: |
+        - HIGH: T+0可变现
+        - MEDIUM: T+1至T+7
+        - LOW: T+8至T+30
+        - VERY_LOW: >T+30或不可变现
+
+    RiskLevel:
+      type: string
+      enum: [NO_RISK, LOW, MEDIUM, HIGH]
+
+    # ========== 分类相关 ==========
+    Category:
+      type: object
+      required: [id, name, level]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+        level:
+          type: integer
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    CategoryBrief:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    # ========== 识别相关 ==========
+    RecognitionResponse:
+      type: object
+      required: [id, assets]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 识别结果ID,用于后续确认
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecognizedAsset'
+        confidence_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.92
+
+    RecognizedAsset:
+      type: object
+      required: [name, amount, currency, asset_type]
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        asset_type:
+          $ref: '#/components/schemas/AssetType'
+        inferred_category:
+          type: string
+          description: 推断的分类名称
+        liquidity:
+          $ref: '#/components/schemas/Liquidity'
+        risk_level:
+          $ref: '#/components/schemas/RiskLevel'
+        institution:
+          type: string
+          nullable: true
+
+    # ========== 统计相关 ==========
+    AssetOverview:
+      type: object
+      required: [currency_summaries]
+      properties:
+        currency_summaries:
+          type: array
+          items:
+            type: object
+            required: [currency, total_assets, total_liabilities, net_worth]
+            properties:
+              currency:
+                type: string
+                example: "CNY"
+              currency_symbol:
+                type: string
+                example: "¥"
+              total_assets:
+                type: number
+                format: decimal
+                example: 530000.00
+              total_liabilities:
+                type: number
+                format: decimal
+                example: 5000.00
+              net_worth:
+                type: number
+                format: decimal
+                example: 525000.00
+        last_updated:
+          type: string
+          format: date-time
+
+    AssetDistribution:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [category_name, amount, percentage]
+            properties:
+              category_id:
+                type: string
+                format: uuid
+              category_name:
+                type: string
+                example: "现金与等价物"
+              amount:
+                type: number
+                format: decimal
+                example: 470000.00
+              percentage:
+                type: number
+                format: float
+                example: 88.68
+              color:
+                type: string
+                example: "#FF5733"
+
+    # ========== 通用 ==========
+    Pagination:
+      type: object
+      required: [page, page_size, total]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        total_pages:
+          type: integer
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          example: "Invalid request parameters"
+        details:
+          type: object
+          nullable: true
+
+  responses:
+    BadRequest:
+      description: 请求参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "VALIDATION_ERROR"
+            message: "Invalid request parameters"
+
+    Unauthorized:
+      description: 未授权或Token无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "UNAUTHORIZED"
+            message: "Invalid or expired token"
+
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "NOT_FOUND"
+            message: "Resource not found"
